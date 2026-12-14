@@ -395,8 +395,13 @@ async function searchOnline(){
   if (search.q.length<2||search.busy) return; const q=search.q; search.busy=true; paintResults();
   const ctl=new AbortController(), t=setTimeout(()=>ctl.abort(),10000);
   try {
-    const res=await fetch('https://world.openfoodfacts.org/cgi/search.pl?search_simple=1&action=process&json=1&page_size=20&lc=de&fields=product_name,brands,nutriments&search_terms='+encodeURIComponent(q),{signal:ctl.signal});
-    if (!res.ok) throw 0;
+    // Open Food Facts ist gelegentlich überlastet (503): dann über die deutsche Adresse erneut versuchen
+    let res;
+    for (const host of ['world','de']){
+      try { res=await fetch(`https://${host}.openfoodfacts.org/cgi/search.pl?search_simple=1&action=process&json=1&page_size=20&lc=de&fields=product_name,brands,nutriments&search_terms=`+encodeURIComponent(q),{signal:ctl.signal}); } catch (e){ res=null; }
+      if (res?.ok) break;
+    }
+    if (!res?.ok) throw 0;
     const list=((await res.json()).products||[]).map(x=>({name:[x.product_name,x.brands].filter(Boolean).join(' · ').slice(0,80), kcal:num(x.nutriments?.['energy-kcal_100g']), p:num(x.nutriments?.proteins_100g), c:num(x.nutriments?.carbohydrates_100g), f:num(x.nutriments?.fat_100g), portion:100, has:x.product_name})).filter(x=>x.has&&x.kcal>0&&x.kcal<=900).slice(0,10);
     if (search.q===q) search.online=list; if (!list.length) toast('Online nichts gefunden');
   } catch { toast('Online-Suche gerade nicht erreichbar'); }
