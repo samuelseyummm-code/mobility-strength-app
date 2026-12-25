@@ -228,5 +228,15 @@
 ["Pesto", 450, 5, 6, 45, 30],
 ["Tomatensauce", 50, 1.5, 7, 1.5, 150],
 ["Balsamico-Dressing", 250, 0.3, 12, 22, 30],
-["Joghurt-Dressing", 160, 2, 9, 13, 30]
+["Joghurt-Dressing", 160, 2, 9, 13, 30],
+["More Clear Protein (alle Sorten)", 347, 81, 2.6, 0, 30],
+["More Clear Protein Green Apple", 345, 77, 2.2, 0, 30],
+["More Protein Milkshake Style", 375, 78, 8.0, 3.6, 30],
+["More Vegan Protein", 393, 71, 4.0, 7.9, 30],
+["More Protein Milkyccino", 389, 67, 9.7, 8.0, 25],
+["More Protein Iced Chai Latte", 380, 68, 14, 5.1, 25],
+["More Protein Iced Coffee", 384, 68, 13, 5.9, 25],
+["More Rich & Creamy Protein Iced Coffee", 360, 63, 10, 5.4, 25],
+["More Protein Iced Matcha Latte", 372, 66, 8.4, 6.0, 25],
+["More Protein Sahne Style / Schlagcreme / Backprotein", 360, 70, 7.9, 4.3, 50]
 ]
