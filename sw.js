@@ -1,5 +1,5 @@
 // Offline-Cache und Erinnerungen
-const CACHE = 'motion-v3';
+const CACHE = 'motion-v4';
 const LOCAL = ['./', 'index.html', 'manifest.json', 'foods.json', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 const CDN = [
   'https://cdn.tailwindcss.com/3.4.17',

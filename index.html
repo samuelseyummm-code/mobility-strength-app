@@ -388,24 +388,36 @@ let shown=[];
 function results(){
   shown=[...localHits(search.q), ...(search.online||[])];
   const nLocal=shown.length-(search.online||[]).length;
-  return shown.map((h,i)=>`${i===nLocal?'<p class="text-xs uppercase text-zinc-500 mt-3">Open Food Facts</p>':''}<button data-act="choose" data-arg="${i}" class="w-full min-h-[52px] flex justify-between items-center gap-2 text-left border-b border-zinc-800"><span class="min-w-0 break-words">${esc(h.name)}</span><span class="num text-sm text-zinc-400 whitespace-nowrap">${Math.round(h.kcal)} kcal/100 g</span></button>`).join('')
+  return shown.map((h,i)=>`${i===nLocal?'<p class="text-xs uppercase text-zinc-500 mt-3">Aus dem Internet</p>':''}<button data-act="choose" data-arg="${i}" class="w-full min-h-[52px] flex justify-between items-center gap-2 text-left border-b border-zinc-800"><span class="min-w-0 break-words">${esc(h.name)}</span><span class="num text-sm text-zinc-400 whitespace-nowrap">${Math.round(h.kcal)} kcal/100 g</span></button>`).join('')
     + (search.q.length>1 ? `<div class="mt-2">${btn(search.busy?'Suche läuft …':icon('globe')+'Weltweit suchen','online')}</div>` : '');
+}
+/* Internet-Quellen nacheinander: 1) Open Food Facts (neue Suche), 2) Open Food Facts (klassisch, de/world), 3) USDA FoodData Central */
+async function foodSources(q){
+  const clean = b => [].concat(b||[]).join(', ').replace(/xx:/g,'');
+  const off = (x,src) => ({name:[x.product_name,clean(x.brands)].filter(Boolean).join(' · ').slice(0,80), title:String(x.product_name||'').toLowerCase(), kcal:Math.round(+x.nutriments?.['energy-kcal_100g']),
+    p:+x.nutriments?.proteins_100g||0, c:+x.nutriments?.carbohydrates_100g||0, f:+x.nutriments?.fat_100g||0, src});
+  const get = async u => { const ctl=new AbortController(), t=setTimeout(()=>ctl.abort(),8000); try { const r=await fetch(u,{signal:ctl.signal}); if (!r.ok) throw 0; return await r.json(); } finally { clearTimeout(t); } };
+  const ok = l => l.filter(p => p.title && p.kcal>0 && p.kcal<=900);
+  const e = encodeURIComponent(q), cgi = h => `https://${h}.openfoodfacts.org/cgi/search.pl?search_simple=1&action=process&json=1&page_size=24&lc=de&fields=product_name,brands,nutriments&search_terms=${e}`;
+  const nut = (x,id) => +(x.foodNutrients||[]).find(n => n.nutrientId===id)?.value || 0;
+  const tries = [
+    async () => ok(((await get(`https://search.openfoodfacts.org/search?q=${e}&page_size=24&langs=de,en&fields=product_name,brands,nutriments`)).hits||[]).map(x => off(x,'Open Food Facts'))),
+    async () => ok(((await get(cgi('de'))).products||[]).map(x => off(x,'Open Food Facts'))),
+    async () => ok(((await get(cgi('world'))).products||[]).map(x => off(x,'Open Food Facts'))),
+    async () => ok(((await get(`https://api.nal.usda.gov/fdc/v1/foods/search?query=${e}&api_key=DEMO_KEY&pageSize=15&dataType=Foundation,SR%20Legacy,Branded`)).foods||[]).map(x => ({name:[x.description,x.brandName].filter(Boolean).join(' · ').slice(0,80), title:String(x.description||'').toLowerCase(), kcal:Math.round(nut(x,1008)), p:nut(x,1003), c:nut(x,1005), f:nut(x,1004), src:'USDA'})))
+  ];
+  let answered=false;
+  for (const t of tries){ try { const l=await t(); answered=true; if (l.length) return l; } catch {} }
+  return answered ? [] : null; // null = keine Quelle erreichbar
 }
 async function searchOnline(){
   if (search.q.length<2||search.busy) return; const q=search.q; search.busy=true; paintResults();
-  const ctl=new AbortController(), t=setTimeout(()=>ctl.abort(),10000);
-  try {
-    // Open Food Facts ist gelegentlich überlastet (503): dann über die deutsche Adresse erneut versuchen
-    let res;
-    for (const host of ['world','de']){
-      try { res=await fetch(`https://${host}.openfoodfacts.org/cgi/search.pl?search_simple=1&action=process&json=1&page_size=20&lc=de&fields=product_name,brands,nutriments&search_terms=`+encodeURIComponent(q),{signal:ctl.signal}); } catch (e){ res=null; }
-      if (res?.ok) break;
-    }
-    if (!res?.ok) throw 0;
-    const list=((await res.json()).products||[]).map(x=>({name:[x.product_name,x.brands].filter(Boolean).join(' · ').slice(0,80), kcal:num(x.nutriments?.['energy-kcal_100g']), p:num(x.nutriments?.proteins_100g), c:num(x.nutriments?.carbohydrates_100g), f:num(x.nutriments?.fat_100g), portion:100, has:x.product_name})).filter(x=>x.has&&x.kcal>0&&x.kcal<=900).slice(0,10);
-    if (search.q===q) search.online=list; if (!list.length) toast('Online nichts gefunden');
-  } catch { toast('Online-Suche gerade nicht erreichbar'); }
-  clearTimeout(t); search.busy=false; paintResults();
+  const l=await foodSources(q);
+  if (l===null) toast('Online-Suche gerade nicht erreichbar');
+  else { const words=q.toLowerCase().split(' ');
+    const list=l.sort((a,b)=>words.filter(w=>b.title.includes(w)).length-words.filter(w=>a.title.includes(w)).length).slice(0,10).map(x=>({...x,portion:100}));
+    if (search.q===q) search.online=list; if (!list.length) toast('Online nichts gefunden'); }
+  search.busy=false; paintResults();
 }
 function paintResults(){ if ($('results')){ $('results').innerHTML=results(); icons(); } }
 function chooseFood(h){
